@@ -1,6 +1,6 @@
-import {mountFir} from './fir.js?v=130'
+import {mountFir} from './fir.js?v=151'
 import {position,growth,capacity} from './placement.js?v=130'
-import {art,loaded} from './ornament-art.js?v=130'
+import {art,loaded} from './ornament-art.js?v=151'
 let fir=null,spatial=true
 const camera={yaw:0,zoom:1,pan:0}
 const questions=[
@@ -64,15 +64,26 @@ function sky(){
  let d=new Date(Date.now()+32400000),h=d.getUTCHours(),a=Math.floor(Date.now()/1800000)%4,day=h>=7&&h<16,sunset=h>=16&&h<19
  weather=(day?'낮':sunset?'노을':h<6?'새벽':'밤')+' · '+['잔눈','맑음','함박눈','안개'][a]
  $('#scene').style.filter=(day?'brightness(1.34) saturate(.85)':sunset?'sepia(.45) brightness(1.15)':h<6?'brightness(1.04)':'brightness(1)')+(a===3?' contrast(.76)':'')
- let t=$('.tree,#orbit');if(t)t.style.filter=$('#scene').style.filter
+ root.dataset.time=day?'day':sunset?'dusk':h<6?'dawn':'night'
+ root.dataset.sky=['snow','clear','flurry','fog'][a]
+ let t=$('.tree');if(t)t.style.filter=$('#scene').style.filter
  if($('#weather'))$('#weather').textContent=weather
  return [55,0,155,22][a]
 }
 let n=sky();setInterval(()=>n=sky(),30000)
-let snow=$('#flakes'),ctx=snow.getContext('2d'),dots=Array.from({length:155},()=>[Math.random(),Math.random(),Math.random()*2+.6])
-function flake(time){if(snow.width!==innerWidth||snow.height!==innerHeight){snow.width=innerWidth;snow.height=innerHeight}
+let lastSnow=-100,snow=$('#flakes'),ctx=snow.getContext('2d'),dots=Array.from({length:155},()=>[Math.random(),Math.random(),Math.random()*2+.6])
+function flake(time){
+ if(time-lastSnow<32){requestAnimationFrame(flake);return}
+ lastSnow=time
+ if(snow.width!==innerWidth||snow.height!==innerHeight){snow.width=innerWidth;snow.height=innerHeight}
 ctx.clearRect(0,0,innerWidth,innerHeight)
-for(let [x,y,r] of dots.slice(0,n)){ctx.fillStyle='rgba(255,255,255,'+r*.24+')';ctx.beginPath();ctx.arc(x*innerWidth+Math.sin(time/2400+x*50)*11,(y*innerHeight+time*r*.018)%innerHeight,r,0,7);ctx.fill()}
+for(let i=0;i<n;i++){
+ const [x,y,r]=dots[i],near=i%13===0
+ const px=(x*innerWidth+Math.sin(time/2600+x*50)*12+time*.0027*r)%(innerWidth+16)-8
+ const py=(y*innerHeight+time*r*.018)%(innerHeight+16)-8
+ ctx.fillStyle=near?'#f2fcff44':'rgba(237,250,255,'+r*.23+')'
+ ctx.beginPath();ctx.arc(px,py,near?r*1.68:r*.68,0,7);ctx.fill()
+}
 requestAnimationFrame(flake)}
 if(!matchMedia('(prefers-reduced-motion: reduce)').matches)requestAnimationFrame(flake)
 function header(){
@@ -117,14 +128,41 @@ function reveal(){
  show('result','<div class="kicker">My Ornament</div><div id="art"></div><h2>나는 <em>'+title+'</em>입니다.</h2><p>'+traits[m]+' '+roles[f]+'</p><aside>✦ '+charm[c]+'에 담긴 소원 ✦<br>'+notes[c]+'</aside><div class="row">'+btn('save',icon('save')+' 이미지 저장','alt')+btn('share',icon('share')+' 공유하기','alt')+'</div>'+btn('hang',icon('tree')+' 트리에 걸기')+btn('again','다시 만들기','link')+btn('tree','트리 구경하기','link'))
  paint('#art',result);card=makeCard(result)
 }
+const village=new Image();village.src='/square.webp'
 function makeCard(x){
  const {m,f,c,title}=info(x),el=document.createElement('canvas');el.width=1080;el.height=1440
- const g=el.getContext('2d');g.fillStyle='#063032';g.fillRect(0,0,1080,1440);g.strokeStyle='#e6c288';g.lineWidth=2;g.strokeRect(36,36,1008,1368);g.strokeRect(47,47,986,1346)
- function txt(s,y,size,color='#fff4de',font='sans-serif'){g.fillStyle=color;g.textAlign='center';g.font=size+'px '+font;g.fillText(s,540,y,900)}
- for(let i=0;i<95;i++){g.fillStyle='#fff7';g.beginPath();g.arc(60+Math.random()*960,60+Math.random()*600,Math.random()*3,0,7);g.fill()}
- txt('✦   The Wishing Tree   ✦',145,52,'#f1cb89','Georgia');g.drawImage(art(x),275,170,530,530)
- txt('나는 '+title+'입니다.',784,64,'#ffda90','serif')
- let line='',y=898;for(let word of (traits[m]+' '+roles[f]).split(' ')){g.font='38px sans-serif';if(g.measureText(line+word).width>870){txt(line,y,38);y+=60;line=''}line+=word+' '}txt(line,y,38)
+ const g=el.getContext('2d')
+ const sky=g.createRadialGradient(530,420,35,540,535,940)
+ sky.addColorStop(0,'#24645a');sky.addColorStop(.46,'#083737');sky.addColorStop(1,'#011719')
+ g.fillStyle=sky;g.fillRect(0,0,1080,1440)
+ // A winter skyline in the saved card shares the lighting of the walkable square.
+ if(village.naturalWidth){
+  g.save();g.globalAlpha=.64;g.drawImage(village,-540,-392,2160,1440);g.restore()
+  const veil=g.createLinearGradient(0,0,0,940)
+  veil.addColorStop(0,'#031f238a');veil.addColorStop(.39,'#0a393830');veil.addColorStop(.78,'#042626f5');veil.addColorStop(1,'#042626')
+  g.fillStyle=veil;g.fillRect(0,0,1080,1440)
+ }
+ g.strokeStyle='#dfb976';g.lineWidth=2
+ for(const q of [33,45]){g.beginPath();g.roundRect(q,q,1080-2*q,1440-2*q,27);g.stroke()}
+ function txt(s,y,size,color='#fff4de',font='sans-serif'){g.fillStyle=color;g.textAlign='center';g.font=size+'px '+font;g.fillText(s,540,y,910)}
+ for(let i=1;i<=140;i++){
+  const X=62+(i*173)%950,Y=68+(i*i*37)%618
+  g.fillStyle=i%7?'#fff9':'#ffe39c';g.beginPath();g.arc(X,Y,1+(i%4)*.6,0,7);g.fill()
+ }
+ txt('✦   The Wishing Tree   ✦',133,49,'#ffdd9c','Georgia')
+ g.save();g.shadowColor='#001714bb';g.shadowBlur=35;g.shadowOffsetY=19;g.drawImage(art(x),273,152,534,534);g.restore()
+ txt('나는 '+title+'입니다.',777,64,'#ffdf9f','serif')
+ const wrap=(text,start,width,size,step)=>{
+  g.font=size+'px sans-serif';let line='',y=start
+  for(const word of text.split(' ')){
+   const next=line?line+' '+word:word
+   if(g.measureText(next).width>width){txt(line,y,size);y+=step;line=word}else line=next
+  }
+  txt(line,y,size);return y
+ }
+ const y=wrap(traits[m],880,856,37,58)
+ wrap(roles[f],y+64,856,37,58)
+ g.fillStyle='#dfb97690';g.fillRect(160,1156,760,2)
  txt('✦  '+charm[c]+'에 담긴 소원  ✦',1240,36,'#ffda90');txt(notes[c],1316,36)
  return new Promise(resolve=>el.toBlob(b=>resolve(new File([b],'ornament.png',{type:'image/png'}))))
 }

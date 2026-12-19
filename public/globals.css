@@ -4,8 +4,15 @@ button,input,textarea{font:inherit;color:inherit}button{border:none;background:n
 #scene,#flakes,.shade{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #rootWinter{--village:url(/night.webp)}
 #rootWinter:has(.forest,.detail,.hang,.confirm,.pending){--village:url(/starry-fir.webp)}
-#scene{background:var(--village) center top/100% 100% no-repeat}
+#scene{background:var(--village) right center/100% 100% no-repeat}
 #flakes{z-index:1}
+#rootWinter:has(.grove) #flakes{z-index:3;opacity:.73}
+#scene:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,var(--sky,transparent),transparent 76%);mix-blend-mode:screen}
+#rootWinter[data-time=day]{--sky:#548aaa8a}
+#rootWinter[data-time=dusk]{--sky:#d774534f}
+#rootWinter[data-time=dawn]{--sky:#664b8e56}
+#rootWinter[data-sky=fog] #scene:before{content:'';position:absolute;inset:0;background:linear-gradient(175deg,transparent 12%,#b7d1df4d 50%,transparent 73%)}
+
 .shade{background:#001618a6;backdrop-filter:blur(6px)}
 main{position:relative;z-index:2;display:grid;align-items:center;min-height:100svh;padding:64px 16px 35px;animation:appear .48s ease}
 @keyframes appear{from{opacity:0;translate:0 7px}}
@@ -23,12 +30,15 @@ em{font-style:normal;color:#ffda90}
 .hero .primary{max-width:305px;margin:auto;border-radius:50px;font-size:18px;padding:16px}
 .link{margin-top:11px;display:inline-flex;gap:8px;align-items:center;color:#ffedca;font-size:15px}
 small{font-size:13px;color:#ddc9a1}
-.panel{width:min(100%,500px);margin:auto;background:#073031f5;border:1px solid #d6b47691;border-radius:24px;box-shadow:0 20px 65px #00141488,inset 0 0 0 5px #062828,inset 0 0 0 6px #d6b47630;padding:36px 32px}
+.panel{width:min(100%,500px);margin:auto;background:linear-gradient(157deg,#103e3eeb,#032525f7 75%);border:1px solid #d6b47691;border-radius:24px;box-shadow:0 20px 65px #00141488,inset 0 0 0 5px #062828,inset 0 0 0 6px #d6b47630;padding:36px 32px}
 h2{margin:14px auto;font-size:27px}p{color:#e0e7df;margin:10px 0 20px} .row{display:flex;gap:9px;align-items:center;justify-content:space-between}
 .progress{height:3px;background:#ffffff26;margin:10px 0 25px}.progress div{height:100%;background:#f4ce84}
 .choice{display:flex;gap:12px;text-align:left;margin:10px 0;align-items:center;width:100%;font-size:15px;border-radius:12px;border:1px solid #ecd7af51;background:#ffffff08;padding:14px}
 .choice b{font:italic 18px Georgia;color:#edcc92}.choice:hover,.chosen{background:#e1bb7326;border-color:#e1bb73}
-canvas.art{width:min(215px,54vw);display:block;margin:auto;animation:swing 4s ease-in-out infinite;transform-origin:50% 0}
+#art{position:relative;isolation:isolate}
+.result #art:before,.detail #art:before{content:'';position:absolute;inset:-6% -4%;background:radial-gradient(ellipse closest-side,#f5b64a2e,transparent),url('/square.webp') center 57%/cover;opacity:.63;mask-image:radial-gradient(ellipse closest-side,#000 50%,transparent 100%);z-index:-1}
+.result #art canvas,.detail #art canvas{filter:drop-shadow(0 10px 8px #001415a1)}
+canvas.art{width:min(226px,55vw);display:block;margin:auto;animation:swing 4s ease-in-out infinite;transform-origin:50% 0}
 @keyframes swing{0%,100%{rotate:calc(-1 * var(--sway,2deg))}50%{rotate:var(--sway,2deg)}}
 aside{background:#ffdd9010;padding:14px 9px;font-size:14px;margin:18px 0;color:#f6dfb0;border-radius:12px}
 .row+.primary,.primary+.alt{margin-top:10px}
@@ -45,7 +55,7 @@ label{display:block;text-align:left}
 .tools,.caption{background:#002425e8;padding:8px 15px;border:1px solid #d3b47370;border-radius:26px;position:relative;z-index:3;margin: -4svh 0 0;max-width:98vw}
 .tools button{font-size:14px;padding:8px}.caption{margin:12px 0 0}.caption small{display:block}
 @media(max-width:760px) and (orientation:portrait), (max-aspect-ratio:1/1){
-#scene{background-position:right bottom;background-size:auto 58%;mask-image:linear-gradient(transparent 42%,black 44%)}
+#scene{background-position:right bottom;background-size:auto 58%;mask-image:linear-gradient(transparent 42%,black 45%)}
 .hero{margin:0;width:100%}.home{align-items:start;padding-top:max(48px,6svh);padding-bottom:0}
 h1{font-size:min(10.7vw,5.35svh);margin:6px 0 10px}.kicker{font-size:min(5vw,2.4svh)}
 .hero p{font-size:14px;margin-bottom:14px}.hero .primary{font-size:16px;max-width:265px;padding:12px}.link{font-size:14px;margin-top:2px;padding:8px}
@@ -62,17 +72,17 @@ header{top:12px;right:12px}header button{width:37px;height:37px}
 @media(max-aspect-ratio:1/1){#scene{background-position:95% bottom}}
 .switch3{padding:4px 12px;color:#11312e;background:#f4d698;border-radius:20px;font-size:14px;font-weight:bold;margin-left:6px}
 #rootWinter:has(.grove) #scene{background:url(/square.webp) center 78%/cover;mask-image:none}
-#rootWinter:has(.grove) .shade{background:linear-gradient(#0020202e 45%,#00222024 70%,#001b1fe6 91%);backdrop-filter:none}
+#rootWinter:has(.grove) .shade{background:linear-gradient(#00161eb3,transparent 22%,transparent 73%,#001b1fbb 98%),radial-gradient(ellipse at 50% 50%,transparent 54%,#001c2299);backdrop-filter:none}
 .grove{padding:0;height:100dvh;min-height:480px;display:flex;flex-direction:column;overflow:hidden}
-.groveHead{width:100%;padding:16px;display:flex;align-items:center;height:78px;position:relative;justify-content:center}
+.groveHead{width:100%;text-shadow:0 2px 7px #001218;padding:16px;display:flex;align-items:center;height:78px;position:relative;justify-content:center}
 .groveHead .alt{width:auto;position:absolute;left:16px;padding:7px 12px;font-size:14px;border-radius:24px}
-.groveHead small{display:block;font-size:12px}
+.groveHead #treeTitle{font:700 clamp(16px,2.4vh,23px)/1.45 AppleMyungjo,Batang,serif;letter-spacing:-.045em}.groveHead small{display:block;font-size:12px}
 .stage{flex:1;position:relative;width:100%;min-height:0}
 #orbit{display:block;touch-action:none;cursor:grab;width:100%;height:100%;position:absolute;inset:0}
 #orbit:active{cursor:grabbing}
 .zoom{display:grid;justify-items:center;position:absolute;right:max(10px,calc(50% - 460px));bottom:8%;gap:4px;background:#022a2bc2;border-radius:24px;padding:4px}
 .zoomText{font-size:12px;padding:6px 1px;width:40px}
-.growth{width:min(94%,410px);padding:8px 12px 4px;margin:0 auto max(8px,env(safe-area-inset-bottom));background:#042829ee;border:1px solid #d0b57577;border-radius:22px}
+.growth{width:min(94%,410px);padding:8px 12px 4px;margin:0 auto max(8px,env(safe-area-inset-bottom));background:linear-gradient(145deg,#0d3838f5,#021f22f7);border:1px solid #d0b57588;box-shadow:0 6px 26px #00181955,inset 0 0 0 3px #00191b40;border-radius:22px}
 .bottom{display:flex;justify-content:center;margin-top:5px}
 .bottom button{font-size:14px;padding:6px 2px;flex:1;border-radius:22px}
 .help{font-size:12px;color:#cbdad5;margin-top:7px}
@@ -90,7 +100,7 @@ header{top:12px;right:12px}header button{width:37px;height:37px}
 .groveHead #treeTitle{display:block;max-width:min(48vw,360px);text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 .growth .bottom{align-items:center;flex-wrap:wrap;gap:2px;padding:5px 0}
 .bottom button{min-width:55px}
-.bottom .mainAct,.tools .mainAct{background:#f4d598;color:#143733;font-weight:bold;flex:auto;min-width:86px;border-radius:20px;padding:8px 9px}
+.bottom .mainAct,.tools .mainAct{background:linear-gradient(120deg,#ffe8b9,#edc17a);color:#143733;font-weight:bold;flex:auto;min-width:86px;border-radius:20px;padding:8px 9px}
 .mainAct svg{width:16px;height:16px;vertical-align:-3px}
 .hang aside{margin:8px 0 12px;padding:10px}
 .hang canvas.art{width:102px}
