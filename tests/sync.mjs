@@ -7,7 +7,7 @@ const slices=readFileSync('public/winter.js','utf8')
 let data={revision:1,blocks:[],items:[]},scheduled,interacting=false,draws=0,failedOnce=false
 const source=slices.slice(slices.indexOf('let failed=false'),slices.indexOf('const spots='))
 const state=new Function('position','capacity','fetch','drawTree','setTimeout','fir',`
- const target='',key='test',updateIdentity=()=>{};let treeTitle='',own='',visitors=0;const camera={yaw:0,pan:0,zoom:1}, document={hidden:false,addEventListener(){}},clearTimeout=()=>{},toast=()=>{},set=()=>{}
+ const target='invited',key='test',updateIdentity=()=>{};let treeTitle='',own='',visitors=0;const camera={yaw:0,pan:0,zoom:1}, document={hidden:false,addEventListener(){}},clearTimeout=()=>{},toast=()=>{},set=()=>{}
  let spatial=true,page=0,items=[],mine='',epoch=1,mode='grove'
  const show=n=>{mode=n;epoch++}
  function isMine(v){return v.id===mine}
@@ -21,8 +21,11 @@ const state=new Function('position','capacity','fetch','drawTree','setTimeout','
 await state.sync(true)
 assert.match(state.statusText(),/첫 번째/)
 state.scheduleSync()
-assert.equal(scheduled.ms,10000)
+assert.equal(scheduled.ms,30000)
 await scheduled.fn()
+assert.equal(scheduled.ms,60000)
+await scheduled.fn()
+assert.equal(scheduled.ms,120000)
 assert.equal(draws,1)
 data={revision:2,blocks:[{block:0,n:1}],items:[{slot:0,id:'x',code:7}]}
 interacting=true;await state.sync(false);assert.equal(draws,1)

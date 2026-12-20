@@ -1,3 +1,4 @@
+import {normalize,generate,format,makeCard as makePrivateCard,readCard} from './recovery.js'
 import {mountFir} from './fir.js?v=151'
 import {position,growth,capacity} from './placement.js?v=130'
 import {art,loaded} from './ornament-art.js?v=151'
@@ -57,7 +58,7 @@ const icon=i=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[i]+'
 const btn=(id,label,cls='primary')=>'<button '+(id==='back'?'aria-label="이전 질문" ':'')+'data-id="'+id+'" class="'+cls+'">'+label+'</button>'
 const mem={},get=k=>{try{return localStorage.getItem(k)??mem[k]}catch{return mem[k]}},set=(k,v)=>{mem[k]=v;try{localStorage.setItem(k,v)}catch{}}
 let key=get('token')||crypto.randomUUID();set('token',key)
-let mine=get('mine'),result=get('result')==null?null:+get('result'),answers=JSON.parse(get('answers')||'[]'),mode='',timer,music,seq,items=[],page=0,selected,card,epoch=0,weather
+let mine=get('mine'),result=!get('result')?null:+get('result'),answers=JSON.parse(get('answers')||'[]'),mode='',timer,music,seq,items=[],page=0,selected,card,epoch=0,weather
 root.innerHTML='<div id="scene"></div><div id="veil"></div><canvas id="flakes"></canvas><header></header><div id="view"></div><div id="toast" hidden role="status"></div>'
 function toast(t){let b=$('#toast');b.textContent=t;b.hidden=false;clearTimeout(timer);timer=setTimeout(()=>b.hidden=true,3100)}
 function sky(){
@@ -103,7 +104,7 @@ function show(name,html){
  $('#view').innerHTML='<main class="'+name+'">'+(['home','forest','grove'].includes(name)?html:'<section class="panel">'+html+'</section>')+'</main>'
  scrollTo(0,0)
 }
-function home(){show('home','<section class="hero"><div class="kicker">The Wishing Tree</div><h1>나는 어떤<br><em>오너먼트</em>일까?</h1><p>열여섯 번의 선택으로 만나는 나만의 크리스마스 장식</p>'+btn(answers.length?'quiz':result!==null?'result':'intro',icon('gift')+(answers.length?'이어서 만들기':result!==null?'내 오너먼트 보기':'나의 오너먼트 찾기')+icon('arrow'))+btn('tree',icon('tree')+(visiting()?' 초대받은 트리 보기':' 내 트리 구경하기'),'link')+'</section>')}
+function home(){show('home','<section class="hero"><div class="kicker">The Wishing Tree</div><h1>나는 어떤<br><em>오너먼트</em>일까?</h1><p>열여섯 번의 선택으로 만나는 나만의 크리스마스 장식</p>'+btn(answers.length?'quiz':result!==null?'result':'intro',icon('gift')+(answers.length?'이어서 만들기':result!==null?'내 오너먼트 보기':'나의 오너먼트 찾기')+icon('arrow'))+btn('tree',icon('tree')+(visiting()?' 초대받은 트리 보기':' 내 트리 구경하기'),'link')+'<div class="keyLinks">'+(own?btn('openKey','내 트리 열쇠','link'):'')+btn('recover','내 트리 복구하기','link')+'</div></section>')}
 function intro(){show('intro','<div class="kicker">An Invitation</div><h2>당신에게 온 초대장</h2><p>크리스마스를 며칠 앞둔 어느 날,<br>붉은 밀랍으로 봉인된 편지 속에서<br>낯선 마을로 향하는 기차표를 발견했어요.</p><aside>“올해의 크리스마스트리를 완성할 수 있도록<br>당신의 이야기를 들려주세요.”</aside><p><small>16문항　·　약 2~3분</small></p>'+btn('quiz','기차에 올라타기 '+icon('arrow'))+(result!==null?btn('result','이전 결과 보기','link'):''))}
 function quiz(old){
  let i=answers.length,q=questions[i],ch=i<4?0:i<9?1:i<13?2:3
@@ -213,7 +214,7 @@ function inviteLine(){
  if(celebrate&&visiting())return '<div class="joinLine">초대받은 트리에 내 장식을 걸었어요.</div>'
  if(visiting()&&!own)return '<div class="joinLine">초대받았어요! 첫 장식은 이곳과 내 트리에 걸려요.</div>'
  if(visiting())return '<div class="joinLine">구경 중 · 처음 연결한 트리는 그대로 유지돼요.</div>'
- return ''
+ return own?btn('openKey','✦  기록을 지우기 전에 트리 열쇠 저장하기','joinLine'):''
 }
 function hang(){
  const joined=!!target&&!own
@@ -224,8 +225,76 @@ function hang(){
  if(previous){$('#nickname').value=previous.name;$('textarea').value=previous.wish}
  paint('#art',result)
 }
+const recoverySlot=()=> 'recovery:'+key
+function localCode(){
+ let code=normalize(get(recoverySlot())||'')
+ if(!code){code=generate();set(recoverySlot(),code)}
+ return code
+}
+async function keyRequest(op,recovery,device=key){
+ const r=await fetch('/api/tree',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:device,op,recovery}),signal:AbortSignal.timeout(15000)})
+ if(r.status===429)throw Error((r.headers.get('Retry-After')||60)+'초 후에 다시 시도해 주세요.')
+ const data=await r.json()
+ if(data.error==='stale')return data
+ if(data.error==='invalid_key')throw Error('코드가 맞지 않거나 재발급된 열쇠예요.')
+ if(!r.ok||!data.own)throw Error('열쇠를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.')
+ return data
+}
+async function openKey(rotate=false){
+ if(rotate&&!confirm('이전 카드와 코드는 더 이상 사용할 수 없어요. 이미 연결된 기기는 유지됩니다. 새 열쇠를 발급할까요?'))return
+ show('pending','트리 열쇠를 준비하고 있어요…')
+ const e=epoch,device=key,code=rotate?generate():localCode()
+ try{
+  const data=await keyRequest(rotate?'rotate':'issue',code)
+  if(data.error==='stale'){
+   if(epoch===e)show('stale','<h2>열쇠가 변경됐어요</h2><p>최근 저장한 카드를 사용하거나 새로 발급받아 주세요.</p>'+btn('rotate','열쇠 재발급')+btn('home','처음으로','link'))
+   return
+  }
+  set('recovery:'+device,code)
+  if(epoch!==e)return
+  show('keycard','<h2>나만의 트리 열쇠</h2><p>이 카드로 누구나 내 트리를 관리할 수 있어요.<br>친구에게는 초대 링크만 보내 주세요.</p><div id="privateArt"></div><code id="privateCode"></code>'+btn('copyKey','복구 코드 복사','alt')+'<br>'+btn('rotate','열쇠 재발급','link')+btn('myTree','내 트리로','link'))
+  $('#privateCode').textContent=format(code)
+  $('[data-id="copyKey"]').onclick=async()=>{try{await navigator.clipboard.writeText(format(code));toast('복구 코드를 복사했어요.')}catch{toast('코드를 길게 눌러 복사해 주세요.')}}
+  const box=$('#privateArt')
+  box.textContent='카드를 그리고 있어요…'
+  try{
+   await loaded
+   const src=await makePrivateCard(code,data.code==null?null:art(data.code))
+   if(!box.isConnected)return
+   box.innerHTML='<img alt="비공개 복구 카드"><a download="wishing-tree-private.png" class="primary">열쇠 이미지 저장</a><small>아이폰에서는 이미지를 길게 눌러 사진에 저장할 수 있어요.</small>'
+   box.querySelector('img').src=box.querySelector('a').href=src
+  }catch{box.textContent='카드를 만들지 못했어요. 아래 코드를 따로 보관해 주세요.'}
+ }catch(err){if(e===epoch){home();toast(err.message)}}
+}
+function recoveryForm(){
+ show('recover','<h2>내 트리 복구하기</h2><p>저장한 열쇠 이미지를 선택하거나<br>카드에 적힌 코드를 입력해 주세요.</p>'+btn('pick','열쇠 이미지 불러오기','alt')+'<input id="photo" type="file" accept="image/*" hidden><p><small>이미지는 이 기기에서만 읽어요.</small></p><input aria-label="복구 코드" id="secret" placeholder="복구 코드 25자리" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="50">'+btn('restore','트리 복구하기')+btn('home','취소','link'))
+ const input=$('#secret'),file=$('#photo')
+ file.onchange=async()=>{
+  const f=file.files[0];if(!f)return
+  file.value='';input.value=''
+  try{input.value=format(await readCard(f));if(input.isConnected)toast('열쇠를 읽었어요. 복구 버튼을 눌러 주세요.')}
+  catch(err){if(input.isConnected)toast(err.message)}
+ }
+}
+async function restore(){
+ const code=normalize($('#secret').value)
+ if(!code)return toast('복구 코드 25자리를 확인해 주세요.')
+ if((own||answers.length||result!==null)&&!confirm('이 기기의 트리와 설문 결과가 전환됩니다. 기존 트리 열쇠를 별도로 저장하셨나요?'))return
+ const device=crypto.randomUUID(),e=epoch,b=$('[data-id="restore"]')
+ b.disabled=true
+ try{
+  await loaded
+  const data=await keyRequest('restore',code,device)
+  if(e!==epoch)return
+  key=device;set('token',key);set(recoverySlot(),code);updateIdentity(data)
+  answers=[];set('answers','[]');result=data.code??null;set('result',result??'')
+  celebrate=false
+  await switchTree()
+  toast('내 트리를 복구했어요.')
+ }catch(err){b.disabled=false;if(e===epoch)toast(err.message)}
+}
 async function post(remove){
- const body=remove?{key,remove}:{key,invite:own?'':target,consent:$('#guestOK').checked,name:$('#nickname').value.trim()||'겨울 여행자',wish:$('textarea').value.trim(),code:result},e=epoch
+ const body=remove?{key,remove}:{key,recovery:localCode(),invite:own?'':target,consent:$('#guestOK').checked,name:$('#nickname').value.trim()||'겨울 여행자',wish:$('textarea').value.trim(),code:result},e=epoch
  let b=$('[data-id="'+(remove?'remove':'post')+'"]');b.disabled=true
  try{
  let r=await fetch('/api/tree',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -242,7 +311,7 @@ async function post(remove){
  }
  }catch(err){b.disabled=false;toast(err.message)}
 }
-let failed=false,revision=null,blocks=[],block=0,totalCount=0,pollHandle
+let failed=false,delay=30000,revision=null,blocks=[],block=0,totalCount=0,pollHandle
 function currentEntry(){return items.find(isMine)}
 function focusSlot(v){
  if(!v)return
@@ -251,8 +320,8 @@ function focusSlot(v){
 }
 function scheduleSync(){
  clearTimeout(pollHandle)
- if((mode==='forest'||mode==='grove')&&!document.hidden)
-  pollHandle=setTimeout(()=>sync(false),failed?15000:10000)
+ if((mode==='forest'||mode==='grove')&&!document.hidden&&(failed||target||own))
+  pollHandle=setTimeout(()=>sync(false),delay)
 }
 document.addEventListener('visibilitychange',()=>{
  clearTimeout(pollHandle)
@@ -276,7 +345,7 @@ async function sync(force,anchor=''){
   const data=r.status===204?null:await r.json()
   if(ticket!==requestId||e!==epoch)return
   if(!force&&fir?.busy()){scheduleSync();return}
-  if(!data&&!failed){scheduleSync();return}
+  if(!data&&!failed){delay=Math.min(120000,delay*2);scheduleSync();return}
   if(data){
    if(!Array.isArray(data.items)||!Array.isArray(data.blocks))throw Error()
    const changed=revision!==null&&revision!==data.revision
@@ -289,12 +358,13 @@ async function sync(force,anchor=''){
     if(v)focusSlot(v)
 
    }
-   if(same){scheduleSync();return}
+   if(same){delay=Math.min(120000,delay*2);scheduleSync();return}
    if(!force&&changed)toast('트리에 바뀐 장식을 반영했어요.')
   }
-  failed=false
+  failed=false;delay=30000
  }catch{
   if(ticket!==requestId||e!==epoch)return
+  delay=failed?Math.min(120000,delay*2):30000
   if(failed&&!force){scheduleSync();return}
   failed=true;revision=null
   block=items.length?Math.floor(items[0].slot/capacity):0
@@ -330,7 +400,7 @@ function navigation(){
  if(visiting()){
   controls=own?btn('myTree',celebrate?'내 트리 확인하기':'내 트리로','mainAct'):btn(launch,result!==null?'내 장식 걸기':'오너먼트 만들기','mainAct')
  }else if(own){
-  controls=btn('invite',icon('share')+' 친구 초대','mainAct')+(parentTree?btn('parent','초대자 트리',''):'')
+  controls=btn('invite',icon('share')+' 친구 초대','mainAct')+btn('openKey','내 열쇠','')+(parentTree?btn('parent','초대자 트리',''):'')
  }else controls=btn(launch,'첫 장식 만들기','mainAct')
  return controls+(items.length?btn('random','랜덤 방문',''):'')+(!visiting()&&mine?btn('find','내 장식',''):'')+(failed?btn('tree','재시도',''):'')+(!visiting()&&own?btn(launch,result!==null?'결과 보기':'만들기',''):'')
 }
@@ -382,6 +452,7 @@ function detail(v){
 }
 
 const actions={
+ openKey:()=>openKey(),rotate:()=>openKey(true),recover:recoveryForm,pick:()=>$('#photo').click(),restore,
  invite:invitation,shareLink,copyLink,myTree:()=>{celebrate=false;switchTree()},parent:()=>switchTree(parentTree),
  three:()=>{spatial=true;drawTree()},two:()=>{spatial=false;drawTree()},
  plus:()=>fir.zoom(camera.zoom+.35),minus:()=>fir.zoom(camera.zoom-.35),

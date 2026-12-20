@@ -104,3 +104,12 @@ header{top:12px;right:12px}header button{width:37px;height:37px}
 .mainAct svg{width:16px;height:16px;vertical-align:-3px}
 .hang aside{margin:8px 0 12px;padding:10px}
 .hang canvas.art{width:102px}
+
+.keyLinks{display:flex;gap:14px;justify-content:center}
+.keyLinks .link{font-size:14px;color:#f5e5bb;text-shadow:0 1px 5px #001511}
+#privateArt img{display:block;width:min(100%,255px);margin:0 auto 14px;border-radius:12px;-webkit-touch-callout:default}
+#privateArt a{color:inherit;text-decoration:none}
+#privateArt small{display:block;margin:12px auto;line-height:1.5}
+#privateCode{display:block;margin:14px 0;font-size:clamp(13px,3.65vw,18px);color:#ffe4ab;user-select:all;overflow-wrap:anywhere}
+.recover input{font-size:16px}
+button.joinLine{text-decoration:underline;text-underline-offset:4px}

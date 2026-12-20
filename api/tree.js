@@ -23,7 +23,12 @@ export default async function tree(req,res){
   let d
   try{d=req.body;if(!d||JSON.stringify(d).length>1500)return fail(400)}catch{return fail(400)}
   key=d.key
-  input.op=d.remove===true?'remove':'put'
+  input.op=d.remove===true?'remove':d.op??'put'
+  if(!['remove','put','restore','issue','rotate'].includes(input.op))return fail(400)
+  if(d.recovery!==undefined||['restore','issue','rotate'].includes(input.op)){
+   if(typeof d.recovery!=='string'||!/^[0-9A-HJKMNP-TV-Z]{25}$/.test(d.recovery))return fail(400)
+   input.recovery=hash('recovery:v1:'+d.recovery)
+  }
   if(input.op==='put'){
    if(typeof d.name!=='string'||typeof d.wish!=='string')return fail(400)
    const name=d.name.normalize('NFKC').trim(),wish=d.wish.normalize('NFKC').trim()
@@ -46,6 +51,6 @@ export default async function tree(req,res){
   const data=await r.json()
   if(data.unchanged)return res.status(204).end()
   if(data.error==='slow')res.setHeader('Retry-After',String(data.seconds))
-  return res.status(data.error==='slow'?429:data.error==='missing'?404:200).json(data)
+  return res.status(data.error==='slow'?429:data.error==='missing'?404:data.error?409:200).json(data)
  }catch{return fail(503,'offline')}
 }

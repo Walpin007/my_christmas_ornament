@@ -19,7 +19,15 @@ alter table winter.seats enable row level security;
 alter table winter.limits enable row level security;
 revoke all on all tables in schema winter from public,anon,authenticated;
 
-create function public.wishing_tree(gate text,p jsonb) returns jsonb
+alter table winter.trees add column if not exists recovery_hash text;
+create unique index if not exists recovery_lookup on winter.trees(recovery_hash) where recovery_hash is not null;
+create table if not exists winter.devices(
+ device_key text primary key, tree uuid not null references winter.trees on delete cascade);
+create index if not exists devices_tree on winter.devices(tree);
+alter table winter.devices enable row level security;
+revoke all on winter.devices from public,anon,authenticated;
+
+create or replace function public.wishing_tree(gate text,p jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare
  me winter.trees; target winter.trees; inviter winter.trees;
@@ -31,7 +39,7 @@ begin
  if gate is null or not exists(select from winter.config where gate_hash=encode(sha256(convert_to(gate,'UTF8')),'hex')) then
   raise insufficient_privilege;
  end if;
- if ownerid is null or length(ownerid)<>64 or op not in ('put','remove','read') then raise invalid_parameter_value; end if;
+ if ownerid is null or length(ownerid)<>64 or op not in ('put','remove','read','issue','rotate','restore') then raise invalid_parameter_value; end if;
  if op<>'read' then
   delete from winter.limits where expires<=now();
   foreach k in array array['net'||(p->>'network'),'owner'||ownerid] loop
@@ -42,7 +50,32 @@ begin
   perform pg_advisory_xact_lock(hashtextextended(ownerid,1));
  end if;
  select * into me from winter.trees where owner_key=ownerid;
- if op='remove' then
+ if me.id is null then
+  select t.* into me from winter.devices d join winter.trees t on t.id=d.tree where d.device_key=ownerid;
+ end if;
+ if op in ('restore','issue','rotate') or p ? 'recovery' then
+  if coalesce(p->>'recovery','') !~ '^[0-9a-f]{64}$' then raise invalid_parameter_value; end if;
+ end if;
+ if op='restore' then
+  if me.id is not null then return '{"error":"conflict"}'; end if;
+  select * into me from winter.trees where recovery_hash=p->>'recovery' for update;
+  if not found then return '{"error":"invalid_key"}'; end if;
+  insert into winter.devices(device_key,tree) values(ownerid,me.id);
+  return jsonb_build_object('own',me.id,'mine',me.ornament,'parent',me.parent,'code',me.code,'consent',me.guest);
+ end if;
+ if op<>'read' and me.id is not null then
+  select t.* into me from winter.trees t where t.id=me.id for update;
+ end if;
+ if op in ('issue','rotate') then
+  if me.id is null then return '{"error":"missing"}'; end if;
+  if op='issue' and me.recovery_hash is not null and me.recovery_hash<>p->>'recovery' then
+   return '{"error":"stale"}';
+  end if;
+  if me.recovery_hash is distinct from p->>'recovery' then
+   update winter.trees set recovery_hash=p->>'recovery' where id=me.id;
+  end if;
+  return jsonb_build_object('own',me.id,'code',me.code);
+ elsif op='remove' then
   update winter.trees set ornament=null,nickname=null,wish=null,code=null,guest=false,stamp=null where id=me.id and ornament is not null;
   if found then update winter.config set rev=rev+1 where singleton is true; end if;
   return jsonb_build_object('own',coalesce(me.id::text,''));
@@ -60,6 +93,9 @@ begin
    if me.stamp+interval '10 seconds'>now() then return jsonb_build_object('error','slow','seconds',ceil(extract(epoch from me.stamp+interval '10 seconds'-now()))); end if;
    update winter.trees set ornament=coalesce(ornament,gen_random_uuid()),nickname=p->>'name',wish=p->>'wish',code=(p->>'code')::int,guest=(p->>'guest')::bool,stamp=now() where id=me.id returning * into me;
    update winter.config set rev=rev+1 where singleton is true;
+  end if;
+  if me.recovery_hash is null and p ? 'recovery' then
+   update winter.trees set recovery_hash=p->>'recovery' where id=me.id;
   end if;
   return jsonb_build_object('own',me.id,'parent',coalesce(me.parent::text,''),'id',me.ornament,'consent',me.guest,'joined',created);
  end if;
