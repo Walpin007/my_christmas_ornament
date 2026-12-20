@@ -44,7 +44,7 @@ begin
  select * into me from winter.trees where owner_key=ownerid;
  if op='remove' then
   update winter.trees set ornament=null,nickname=null,wish=null,code=null,guest=false,stamp=null where id=me.id and ornament is not null;
-  if found then update winter.config set rev=rev+1; end if;
+  if found then update winter.config set rev=rev+1 where singleton is true; end if;
   return jsonb_build_object('own',coalesce(me.id::text,''));
  elsif op='put' then
   if me.id is null then
@@ -59,7 +59,7 @@ begin
   if me.ornament is null or (me.nickname,me.wish,me.code,me.guest) is distinct from (p->>'name',p->>'wish',(p->>'code')::int,(p->>'guest')::bool) then
    if me.stamp+interval '10 seconds'>now() then return jsonb_build_object('error','slow','seconds',ceil(extract(epoch from me.stamp+interval '10 seconds'-now()))); end if;
    update winter.trees set ornament=coalesce(ornament,gen_random_uuid()),nickname=p->>'name',wish=p->>'wish',code=(p->>'code')::int,guest=(p->>'guest')::bool,stamp=now() where id=me.id returning * into me;
-   update winter.config set rev=rev+1;
+   update winter.config set rev=rev+1 where singleton is true;
   end if;
   return jsonb_build_object('own',me.id,'parent',coalesce(me.parent::text,''),'id',me.ornament,'consent',me.guest,'joined',created);
  end if;
