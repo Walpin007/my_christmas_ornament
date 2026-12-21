@@ -1,1 +1,1 @@
-{"name":"wishing-tree","private":true,"type":"module","scripts":{"test":"node tests/sync.mjs && node tests/api.mjs && node tests/recovery.mjs"}}
+{"name":"wishing-tree","private":true,"type":"module","scripts":{"test":"node tests/sync.mjs && node tests/api.mjs && node tests/recovery.mjs && node tests/journey.mjs"}}

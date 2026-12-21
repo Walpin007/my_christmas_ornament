@@ -58,7 +58,7 @@ const icon=i=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[i]+'
 const btn=(id,label,cls='primary')=>'<button '+(id==='back'?'aria-label="이전 질문" ':'')+'data-id="'+id+'" class="'+cls+'">'+label+'</button>'
 const mem={},get=k=>{try{return localStorage.getItem(k)??mem[k]}catch{return mem[k]}},set=(k,v)=>{mem[k]=v;try{localStorage.setItem(k,v)}catch{}}
 let key=get('token')||crypto.randomUUID();set('token',key)
-let mine=get('mine'),result=!get('result')?null:+get('result'),answers=JSON.parse(get('answers')||'[]'),mode='',timer,music,seq,items=[],page=0,selected,card,epoch=0,weather
+let mine=get('mine'),result=!get('result')?null:+get('result'),answers=JSON.parse(get('answers')||'[]'),mode='',timer,items=[],page=0,selected,card,epoch=0,weather
 root.innerHTML='<div id="scene"></div><div id="veil"></div><canvas id="flakes"></canvas><header></header><div id="view"></div><div id="toast" hidden role="status"></div>'
 function toast(t){let b=$('#toast');b.textContent=t;b.hidden=false;clearTimeout(timer);timer=setTimeout(()=>b.hidden=true,3100)}
 function sky(){
@@ -90,25 +90,57 @@ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)requestAnimationFrame
 function header(){
 $('header').innerHTML=(mode==='home'?'':'<button data-id="home" aria-label="처음으로">'+icon('home')+'</button>')+'<button data-id="sound" aria-label="음악 켜기 또는 끄기" aria-pressed="'+!!music+'">'+icon(music?'music':'off')+'</button>'
 }
+const tracks=['/magic.m4a','/new-york.m4a']
+const audio=new Audio()
+audio.preload='none'
+let track=0,playId=0,music=false
+async function playTrack(change=false){
+ const id=++playId
+ if(change||!audio.src)audio.src=tracks[track]
+ music=true;header()
+ try{await audio.play()}
+ catch{
+  if(id!==playId)return
+  music=false;header()
+  toast('음악 버튼을 눌러 다시 재생해 주세요.')
+ }
+}
+audio.onended=()=>{
+ if(!music)return
+ track=(track+1)%tracks.length
+ playTrack(true)
+}
 function sound(){
- if(music){clearInterval(seq);music.close();music=null}else{
- music=new AudioContext();let j=0
- function play(){let o=music.createOscillator(),g=music.createGain(),t=music.currentTime;o.frequency.value=440*2**(([0,3,7,10,7,3,-2,0,5,7,3,0,-4,0,3,7,5,2,-2,-5,-2,2,5,7][j++%24])/12);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.045,t+.05);g.gain.exponentialRampToValueAtTime(.0001,t+2.2);o.connect(g).connect(music.destination);o.start();o.stop(t+2.3)}
- play();seq=setInterval(play,540)}
- header()
+ set('sound',music?'off':'on')
+ if(!music)return playTrack()
+ playId++;music=false;audio.pause();header()
 }
 function show(name,html){
+ const previous=$('#view img[src^="blob:"]')
+ if(previous)URL.revokeObjectURL(previous.src)
  clearTimeout(pollHandle)
  fir?.stop();fir=null
  mode=name;epoch++;header();$('#veil').className=mode==='home'?'':'shade'
- $('#view').innerHTML='<main class="'+name+'">'+(['home','forest','grove'].includes(name)?html:'<section class="panel">'+html+'</section>')+'</main>'
+ $('#view').innerHTML='<main class="'+name+'">'+(['home','forest','grove'].includes(name)?html:['intro','result'].includes(name)?'<div class="folio">'+html+'</div>':'<section class="panel">'+html+'</section>')+'</main>'
  scrollTo(0,0)
 }
 function home(){show('home','<section class="hero"><div class="kicker">The Wishing Tree</div><h1>나는 어떤<br><em>오너먼트</em>일까?</h1><p>열여섯 번의 선택으로 만나는 나만의 크리스마스 장식</p>'+btn(answers.length?'quiz':result!==null?'result':'intro',icon('gift')+(answers.length?'이어서 만들기':result!==null?'내 오너먼트 보기':'나의 오너먼트 찾기')+icon('arrow'))+btn('tree',icon('tree')+(visiting()?' 초대받은 트리 보기':' 내 트리 구경하기'),'link')+'<div class="keyLinks">'+(own?btn('openKey','내 트리 열쇠','link'):'')+btn('recover','내 트리 복구하기','link')+'</div></section>')}
-function intro(){show('intro','<div class="kicker">An Invitation</div><h2>당신에게 온 초대장</h2><p>크리스마스를 며칠 앞둔 어느 날,<br>붉은 밀랍으로 봉인된 편지 속에서<br>낯선 마을로 향하는 기차표를 발견했어요.</p><aside>“올해의 크리스마스트리를 완성할 수 있도록<br>당신의 이야기를 들려주세요.”</aside><p><small>16문항　·　약 2~3분</small></p>'+btn('quiz','기차에 올라타기 '+icon('arrow'))+(result!==null?btn('result','이전 결과 보기','link'):''))}
+function intro(){
+ show('intro',`<article class="ticket">
+ <div class="railHead"><span>✦</span> THE WISHING TREE <span>✦</span></div>
+ <h2>크리스마스 특급열차</h2>
+ <img class="express" src="/express.svg" alt="눈 덮인 산과 달빛 아래 달리는 붉은 증기 기관차">
+ <div class="route"><div><small>FROM</small>겨울역</div><span>✧ ─── ➤</span><div><small>TO</small>소원 마을</div></div>
+ <p>붉은 밀랍을 떼어 내자 기차표 한 장이 나왔어요.<br>“당신의 이야기로 마을의 트리를 완성해 주세요.”</p>
+ <div class="stub"><div><small>DATE</small>DEC 24</div><div><small>SEAT</small>12 A</div><div class="barcode" aria-hidden="true"></div></div>
+ </article><small>16문항　·　약 2~3분</small>`+btn('quiz','기차에 올라타기 '+icon('arrow'))+(result!==null?btn('result','이전 결과 보기','link'):''))
+}
 function quiz(old){
- let i=answers.length,q=questions[i],ch=i<4?0:i<9?1:i<13?2:3
- show('quiz','<div class="row">'+btn('back',icon('back'),'circle')+'<small>'+['낯선 겨울 마을','크리스마스 공방','크리스마스 파티','눈 내리는 밤'][ch]+'</small><em>'+(i+1)+' / 16</em></div><div class="progress"><div style="width:'+(i+1)*6.25+'%"></div></div><h2>'+q[0]+'</h2><p>'+q[1]+'</p>'+q.slice(2).map((x,k)=>btn('a'+k,'<b>'+('ABCD'[k])+'</b>'+x,'choice '+(old===k?'chosen':''))).join(''))
+ const i=answers.length,q=questions[i],ch=i<4?0:i<9?1:i<13?2:3
+ const chapter=['낯선 겨울 마을','크리스마스 공방','크리스마스 파티','눈 내리는 밤'][ch]
+ show('quiz',`<div class="row">${btn('back',icon('back'),'circle')}<div><small>CHAPTER 0${ch+1}</small>${chapter}</div><em>${String(i+1).padStart(2,'0')} / 16</em></div>
+ <div class="progress"><div style="width:${(i+1)*6.25}%"></div></div>
+ <h2>${q[0]}</h2><p>${q[1]}</p><div class="perforation"></div>`+q.slice(2).map((x,k)=>btn('a'+k,'<b>'+('ABCD'[k])+'</b><span>'+x+'</span>','choice '+(old===k?'chosen':''))).join(''))
 }
 function answer(k){answers.push(k)
 if(answers.length===16){result=score(answers);set('result',result);answers=[];show('gift','<div class="kicker">For You</div><h2>당신의 이야기를 모아<br>장식을 완성했어요.</h2><div class="box"><i></i></div>'+btn('result','나의 오너먼트 열어보기 '+icon('gift')))}
@@ -124,48 +156,79 @@ function paint(q,x){
  }
  parent.append(canvas)
 }
+const village=new Image()
+village.src='/square.webp'
 function reveal(){
- const {m,f,c,title}=info(result)
- show('result','<div class="kicker">My Ornament</div><div id="art"></div><h2>나는 <em>'+title+'</em>입니다.</h2><p>'+traits[m]+' '+roles[f]+'</p><aside>✦ '+charm[c]+'에 담긴 소원 ✦<br>'+notes[c]+'</aside><div class="row">'+btn('save',icon('save')+' 이미지 저장','alt')+btn('share',icon('share')+' 공유하기','alt')+'</div>'+btn('hang',icon('tree')+' 트리에 걸기')+btn('again','다시 만들기','link')+btn('tree','트리 구경하기','link'))
- paint('#art',result);card=makeCard(result)
-}
-const village=new Image();village.src='/square.webp'
-function makeCard(x){
- const {m,f,c,title}=info(x),el=document.createElement('canvas');el.width=1080;el.height=1440
- const g=el.getContext('2d')
- const sky=g.createRadialGradient(530,420,35,540,535,940)
- sky.addColorStop(0,'#24645a');sky.addColorStop(.46,'#083737');sky.addColorStop(1,'#011719')
- g.fillStyle=sky;g.fillRect(0,0,1080,1440)
- // A winter skyline in the saved card shares the lighting of the walkable square.
- if(village.naturalWidth){
-  g.save();g.globalAlpha=.64;g.drawImage(village,-540,-392,2160,1440);g.restore()
-  const veil=g.createLinearGradient(0,0,0,940)
-  veil.addColorStop(0,'#031f238a');veil.addColorStop(.39,'#0a393830');veil.addColorStop(.78,'#042626f5');veil.addColorStop(1,'#042626')
-  g.fillStyle=veil;g.fillRect(0,0,1080,1440)
- }
- g.strokeStyle='#dfb976';g.lineWidth=2
- for(const q of [33,45]){g.beginPath();g.roundRect(q,q,1080-2*q,1440-2*q,27);g.stroke()}
- function txt(s,y,size,color='#fff4de',font='sans-serif'){g.fillStyle=color;g.textAlign='center';g.font=size+'px '+font;g.fillText(s,540,y,910)}
- for(let i=1;i<=140;i++){
-  const X=62+(i*173)%950,Y=68+(i*i*37)%618
-  g.fillStyle=i%7?'#fff9':'#ffe39c';g.beginPath();g.arc(X,Y,1+(i%4)*.6,0,7);g.fill()
- }
- txt('✦   The Wishing Tree   ✦',133,49,'#ffdd9c','Georgia')
- g.save();g.shadowColor='#001714bb';g.shadowBlur=35;g.shadowOffsetY=19;g.drawImage(art(x),273,152,534,534);g.restore()
- txt('나는 '+title+'입니다.',777,64,'#ffdf9f','serif')
- const wrap=(text,start,width,size,step)=>{
-  g.font=size+'px sans-serif';let line='',y=start
-  for(const word of text.split(' ')){
-   const next=line?line+' '+word:word
-   if(g.measureText(next).width>width){txt(line,y,size);y+=step;line=word}else line=next
+ const x=result,{m,f,c,title}=info(x)
+ show('result','<div id="portrait" aria-live="polite">카드를 인화하고 있어요…</div><div class="row">'+btn('save',icon('save')+' 이미지 저장','alt')+btn('share',icon('share')+' 공유하기','alt')+'</div>'+btn('hang',icon('tree')+' 트리에 걸기')+btn('again','다시 만들기','link')+btn('tree','트리 구경하기','link'))
+ const slot=$('#portrait'),buttons=document.querySelectorAll('.result .row button')
+ buttons.forEach(b=>b.disabled=true)
+ card=makeCard(x).then(file=>{
+  if(slot.isConnected){
+   const img=new Image(),url=URL.createObjectURL(file)
+   img.alt='나는 '+title+'입니다. '+traits[m]+' '+roles[f]+' '+charm[c]+'에 담긴 소원. '+notes[c]
+   img.src=url;slot.replaceChildren(img)
+   buttons.forEach(b=>b.disabled=false)
   }
-  txt(line,y,size);return y
+  return file
+ }).catch(()=>{slot.textContent='카드를 만들지 못했어요. 다시 시도해 주세요.';slot.append(btn('result','다시 시도','link'))})
+}
+async function makeCard(x){
+ await Promise.all([loaded,village.decode().catch(()=>{}),document.fonts.ready])
+ const {m,f,c,title}=info(x),el=document.createElement('canvas')
+ el.width=1080;el.height=1620
+ const g=el.getContext('2d')
+ const ink='#103a35',red='#912d27',gold='#ffdf9e'
+ const sky=g.createLinearGradient(0,0,0,860)
+ sky.addColorStop(0,'#001e23');sky.addColorStop(.5,'#135048');sky.addColorStop(1,'#032320')
+ g.fillStyle=sky;g.fillRect(0,0,1080,1620)
+ if(village.naturalWidth){
+  const w=Math.max(1080,870*village.naturalWidth/village.naturalHeight)
+  g.save();g.globalAlpha=.57;g.drawImage(village,(1080-w)/2,0,w,w*village.naturalHeight/village.naturalWidth);g.restore()
+  const veil=g.createLinearGradient(0,0,0,860)
+  veil.addColorStop(0,'#001e23');veil.addColorStop(.53,'#01282666');veil.addColorStop(1,'#032320')
+  g.fillStyle=veil;g.fillRect(0,0,1080,900)
  }
- const y=wrap(traits[m],880,856,37,58)
- wrap(roles[f],y+64,856,37,58)
- g.fillStyle='#dfb97690';g.fillRect(160,1156,760,2)
- txt('✦  '+charm[c]+'에 담긴 소원  ✦',1240,36,'#ffda90');txt(notes[c],1316,36)
- return new Promise(resolve=>el.toBlob(b=>resolve(new File([b],'ornament.png',{type:'image/png'}))))
+ for(let i=1;i<=116;i++){
+  const X=54+i*173%972,Y=145+(i*i*37)%585
+  g.fillStyle=i%6?'#fff9':gold
+  g.beginPath();g.arc(X,Y,1+i%4,0,7);g.fill()
+  if(i%6===0){g.fillRect(X-10,Y-1,20,2);g.fillRect(X-1,Y-15,2,30)}
+ }
+ const paper=g.createLinearGradient(0,820,0,1620)
+ paper.addColorStop(0,'#fff6de');paper.addColorStop(1,'#f5e3bc')
+ g.fillStyle=paper;g.fillRect(0,820,1080,800)
+ g.lineWidth=3;g.strokeStyle='#ba9157'
+ for(const q of [23,37]){g.beginPath();g.roundRect(q,q,1080-2*q,1620-2*q,24);g.stroke()}
+ g.fillStyle=gold;g.fillRect(0,814,1080,6)
+ const sans='"Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif',serif='"AppleMyungjo","Noto Serif CJK KR",serif'
+ function txt(text,y,size,color=ink,font=sans,weight=400){
+  g.fillStyle=color;g.textAlign='center';g.font=weight+' '+size+'px '+font;g.fillText(text,540,y,950)
+ }
+ txt('✦    THE  WISHING  TREE    ✦',123,40,gold,'Georgia,serif')
+ g.save();g.shadowColor='#001712ce';g.shadowOffsetY=24;g.shadowBlur=40;g.drawImage(art(x),222,154,636,636);g.restore()
+ txt('나는 '+title+'입니다.',953,68,ink,serif,700)
+ const lines=[]
+ let size=43
+ do{
+  lines.length=0
+  g.font=size+'px '+sans
+  let line=''
+  for(const word of (traits[m]+' '+roles[f]).split(' ')){
+   const next=line?line+' '+word:word
+   if(g.measureText(next).width>888){lines.push(line);line=word}else line=next
+  }
+  lines.push(line)
+  if(lines.length<=5)break
+  size--
+ }while(size>=32)
+ lines.forEach((line,i)=>txt(line,1167+(i-(lines.length-1)/2)*62,size))
+ g.setLineDash([9,10]);g.strokeStyle='#ad804d';g.beginPath();g.moveTo(90,1344);g.lineTo(990,1344);g.stroke()
+ txt('✦  '+charm[c]+'에 담긴 소원  ✦',1433,41,red,serif,700)
+ txt(notes[c],1516,40,ink)
+ const blob=await new Promise(resolve=>el.toBlob(resolve,'image/png'))
+ if(!blob)throw Error('PNG')
+ return new File([blob],'ornament.png',{type:'image/png'})
 }
 async function save(share){let file=await card
  if(share&&navigator.canShare?.({files:[file]})){try{await navigator.share({title:info(result).title,files:[file]});return}catch(e){if(e.name==='AbortError')return}}
@@ -463,6 +526,7 @@ const actions={
 root.onclick=async e=>{
  let b=e.target.closest('button');if(!b)return
  const id=b.dataset.id
+ if(!audio.src&&get('sound')!=='off'&&['intro','quiz','tree','myTree','result','again','random','two','three','invite','find','plus','minus'].includes(id))playTrack()
  if(/^a\d$/.test(id))return answer(+id[1])
  if(['result','tree','myTree'].includes(id)){try{await loaded}catch{return toast('재질을 불러오지 못했습니다. 페이지를 새로고침해 주세요.')}}
  if(/^o\d+$/.test(id))return detail(items.find(v=>v.slot===Number(id.slice(1))))

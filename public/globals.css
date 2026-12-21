@@ -32,12 +32,44 @@ em{font-style:normal;color:#ffda90}
 small{font-size:13px;color:#ddc9a1}
 .panel{width:min(100%,500px);margin:auto;background:linear-gradient(157deg,#103e3eeb,#032525f7 75%);border:1px solid #d6b47691;border-radius:24px;box-shadow:0 20px 65px #00141488,inset 0 0 0 5px #062828,inset 0 0 0 6px #d6b47630;padding:36px 32px}
 h2{margin:14px auto;font-size:27px}p{color:#e0e7df;margin:10px 0 20px} .row{display:flex;gap:9px;align-items:center;justify-content:space-between}
-.progress{height:3px;background:#ffffff26;margin:10px 0 25px}.progress div{height:100%;background:#f4ce84}
-.choice{display:flex;gap:12px;text-align:left;margin:10px 0;align-items:center;width:100%;font-size:15px;border-radius:12px;border:1px solid #ecd7af51;background:#ffffff08;padding:14px}
-.choice b{font:italic 18px Georgia;color:#edcc92}.choice:hover,.chosen{background:#e1bb7326;border-color:#e1bb73}
+.folio{width:min(100%,440px);margin:auto;min-width:0}
+.ticket{
+ color:#173e36;background:radial-gradient(ellipse at 45% 40%,#fff9e4,#f2dfb7);
+ padding:24px 0 12px;border-radius:13px;position:relative;margin-bottom:13px;
+ box-shadow:inset 0 0 0 6px #f1ddb0,inset 0 0 0 8px #9b753e,inset 0 0 0 11px #f5e8c8,inset 0 0 0 12px #bfa275;
+ mask:radial-gradient(12px at left calc(100% - 91px),transparent 99%,black 100%) left/51% 100% no-repeat,radial-gradient(12px at right calc(100% - 91px),transparent 99%,black 100%) right/51% 100% no-repeat
+}
+.intro .folio{filter:drop-shadow(0 12px 26px #001519aa)}
+.railHead{font: bold 13px Georgia,serif;letter-spacing:.18em;color:#922e25}
+.railHead span{margin:0 .45em}
+.ticket h2{font-size:clamp(24px,6.9vw,34px);margin:6px auto 15px}
+.express{width:calc(100% - 24px);display:block;margin:auto;border-block:3px double #957345}
+.route,.stub{display:flex;align-items:center;justify-content:space-between;padding:0 9%}
+.route{margin-top:19px;font-weight:700;font-size:clamp(19px,5.5vw,25px)}
+.route span{font:16px Georgia;color:#a47c3e}
+.ticket small,.quiz .row small{display:block;letter-spacing:.16em;font:bold 11px Georgia;color:#973929}
+.ticket p{font-size:clamp(13px,3.45vw,15px);line-height:1.8;color:#344539;margin:11px 21px 19px}
+.stub{height:79px;border-top:2px dashed #af8a57;font:bold 20px/1.55 Georgia,serif}
+.barcode{width:37%;height:38px;background:repeating-linear-gradient(90deg,#193e33 0 2px,transparent 2px 5px,#193e33 5px 6px,transparent 6px 8px,#193e33 8px 13px,transparent 13px 16px,#193e33 16px 19px,transparent 19px 21px)}
+.intro .primary{margin-top:12px}
+.quiz .row{font-weight:bold}
+.quiz .row small{color:#ffda92;margin-bottom:3px}
+.quiz .row em{font:16px Georgia}
+.progress{height:3px;background:#ffffff26;margin:15px 0 26px}
+.progress div{height:100%;background:#f4ce84;position:relative}
+.progress div:after{content:'✦';position:absolute;right:-6px;top:50%;transform:translateY(-50%);color:#ffe39b;text-shadow:0 0 9px #eba64f}
+.perforation{border-top:1px dashed #e3c89585;margin:20px 0}
+.choice{display:flex;gap:12px;text-align:left;margin:10px 0;align-items:center;width:100%;font-size:15px;border-radius:9px;border:1px solid #caa567;color:#103c34;background:linear-gradient(110deg,#f7e6c5,#fff7e4);padding:15px 13px}
+.choice b{font:bold 18px Georgia;color:#963525;border-right:1px dashed #ae9466;padding:4px 12px 4px 2px}
+.choice:hover,.chosen{background:#f8d797;border-color:#ffcc70;filter:none}
+#portrait{margin:0 auto 13px;border-radius:15px;box-shadow:0 12px 28px #00181ac9;overflow:hidden}
+#portrait img{display:block;width:100%;-webkit-touch-callout:default}
+.result .folio{max-width:410px}
+.result .row button{padding:12px 4px;font-size:15px}
+
 #art{position:relative;isolation:isolate}
-.result #art:before,.detail #art:before{content:'';position:absolute;inset:-6% -4%;background:radial-gradient(ellipse closest-side,#f5b64a2e,transparent),url('/square.webp') center 57%/cover;opacity:.63;mask-image:radial-gradient(ellipse closest-side,#000 50%,transparent 100%);z-index:-1}
-.result #art canvas,.detail #art canvas{filter:drop-shadow(0 10px 8px #001415a1)}
+.detail #art:before{content:'';position:absolute;inset:-6% -4%;background:radial-gradient(ellipse closest-side,#f5b64a2e,transparent),url('/square.webp') center 57%/cover;opacity:.63;mask-image:radial-gradient(ellipse closest-side,#000 50%,transparent 100%);z-index:-1}
+.detail #art canvas{filter:drop-shadow(0 10px 8px #001415a1)}
 canvas.art{width:min(226px,55vw);display:block;margin:auto;animation:swing 4s ease-in-out infinite;transform-origin:50% 0}
 @keyframes swing{0%,100%{rotate:calc(-1 * var(--sway,2deg))}50%{rotate:var(--sway,2deg)}}
 aside{background:#ffdd9010;padding:14px 9px;font-size:14px;margin:18px 0;color:#f6dfb0;border-radius:12px}
