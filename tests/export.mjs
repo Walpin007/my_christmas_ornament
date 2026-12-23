@@ -6,9 +6,9 @@ const file=new File(['example'],'ornament.png',{type:'image/png'})
 function setup(navigator){
  const save={},share={},hint={parentElement:{hidden:true}},link={clicks:0,click(){this.clicks++}}
  const controls={'[data-id="save"]':save,'[data-id="share"]':share,'a':link,'[role="status"]':hint}
- bind(navigator)({querySelector:k=>controls[k]},file,'data:image/png;base64,example','title')
+ bind(navigator)({querySelector:k=>controls[k]},file,'title')
  assert.equal(link.download,file.name)
- assert.ok(link.href.startsWith('data:image/png;'))
+ assert.ok(link.href.startsWith('blob:'))
  return {save,share,hint,link}
 }
 let payload

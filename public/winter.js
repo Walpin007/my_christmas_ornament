@@ -116,6 +116,8 @@ function sound(){
  playId++;music=false;audio.pause();header()
 }
 function show(name,html){
+ const previous=$('#exports a[download]')
+ if(previous)setTimeout(()=>URL.revokeObjectURL(previous.href),60000)
  clearTimeout(pollHandle)
  fir?.stop();fir=null
  mode=name;epoch++;header();$('#veil').className=mode==='home'?'':'shade'
@@ -164,12 +166,12 @@ function pngSource(file){
   reader.readAsDataURL(file)
  })
 }
-function bindExport(box,file,src,title){
+function bindExport(box,file,title){
  const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
  const mobile=apple||/Android|KAKAOTALK|Instagram|FBAN|FBAV/i.test(navigator.userAgent)
  const save=box.querySelector('[data-id="save"]'),share=box.querySelector('[data-id="share"]')
  const download=box.querySelector('a'),hint=box.querySelector('[role="status"]')
- download.href=src;download.download=file.name
+ download.href=URL.createObjectURL(file);download.download=file.name
  const fallback=mobile?'위 카드를 길게 눌러 사진에 저장해 주세요. 메뉴가 없으면 아래 PNG 파일을 다운로드해 주세요.':'다운로드 폴더를 확인해 주세요. 저장되지 않으면 카드를 우클릭해 이미지를 저장해 주세요.'
  function explain(text){
   hint.textContent=text
@@ -207,7 +209,7 @@ function reveal(){
   await img.decode()
   if(!slot.isConnected)return
   slot.replaceChildren(img)
-  bindExport(box,file,src,title)
+  bindExport(box,file,title)
   box.hidden=false
  }).catch(()=>{slot.textContent='카드를 만들지 못했어요. 다시 시도해 주세요.';slot.append(btn('result','다시 시도','link'))})
 }
