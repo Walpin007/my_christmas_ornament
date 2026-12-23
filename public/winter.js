@@ -58,7 +58,7 @@ const icon=i=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[i]+'
 const btn=(id,label,cls='primary')=>'<button '+(id==='back'?'aria-label="이전 질문" ':'')+'data-id="'+id+'" class="'+cls+'">'+label+'</button>'
 const mem={},get=k=>{try{return localStorage.getItem(k)??mem[k]}catch{return mem[k]}},set=(k,v)=>{mem[k]=v;try{localStorage.setItem(k,v)}catch{}}
 let key=get('token')||crypto.randomUUID();set('token',key)
-let mine=get('mine'),result=!get('result')?null:+get('result'),answers=JSON.parse(get('answers')||'[]'),mode='',timer,items=[],page=0,selected,card,epoch=0,weather
+let mine=get('mine'),result=!get('result')?null:+get('result'),answers=JSON.parse(get('answers')||'[]'),mode='',timer,items=[],page=0,selected,epoch=0,weather
 root.innerHTML='<div id="scene"></div><div id="veil"></div><canvas id="flakes"></canvas><header></header><div id="view"></div><div id="toast" hidden role="status"></div>'
 function toast(t){let b=$('#toast');b.textContent=t;b.hidden=false;clearTimeout(timer);timer=setTimeout(()=>b.hidden=true,3100)}
 function sky(){
@@ -116,8 +116,6 @@ function sound(){
  playId++;music=false;audio.pause();header()
 }
 function show(name,html){
- const previous=$('#view img[src^="blob:"]')
- if(previous)URL.revokeObjectURL(previous.src)
  clearTimeout(pollHandle)
  fir?.stop();fir=null
  mode=name;epoch++;header();$('#veil').className=mode==='home'?'':'shade'
@@ -158,19 +156,59 @@ function paint(q,x){
 }
 const village=new Image()
 village.src='/square.webp'
+function pngSource(file){
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader()
+  reader.onload=()=>resolve(reader.result)
+  reader.onerror=()=>reject(reader.error)
+  reader.readAsDataURL(file)
+ })
+}
+function bindExport(box,file,src,title){
+ const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+ const mobile=apple||/Android|KAKAOTALK|Instagram|FBAN|FBAV/i.test(navigator.userAgent)
+ const save=box.querySelector('[data-id="save"]'),share=box.querySelector('[data-id="share"]')
+ const download=box.querySelector('a'),hint=box.querySelector('[role="status"]')
+ download.href=src;download.download=file.name
+ const fallback=mobile?'위 카드를 길게 눌러 사진에 저장해 주세요. 메뉴가 없으면 아래 PNG 파일을 다운로드해 주세요.':'다운로드 폴더를 확인해 주세요. 저장되지 않으면 카드를 우클릭해 이미지를 저장해 주세요.'
+ function explain(text){
+  hint.textContent=text
+  hint.parentElement.hidden=false
+ }
+ async function shareFile(forPhotos){
+  const payload={files:[file]}
+  if(!forPhotos)payload.title=title
+  try{
+   if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){
+    if(forPhotos)explain('공유 메뉴에서 ‘이미지 저장’을 선택해 주세요. 위 카드를 길게 눌러 저장할 수도 있어요.')
+    await navigator.share(payload)
+    return
+   }
+  }catch(err){if(err.name==='AbortError'&&!forPhotos)return}
+  explain(fallback)
+ }
+ save.onclick=()=>{
+  if(apple)return shareFile(true)
+  explain(fallback)
+  download.click()
+ }
+ share.onclick=()=>shareFile(false)
+ save.disabled=share.disabled=false
+}
 function reveal(){
  const x=result,{m,f,c,title}=info(x)
- show('result','<div id="portrait" aria-live="polite">카드를 인화하고 있어요…</div><div class="row">'+btn('save',icon('save')+' 이미지 저장','alt')+btn('share',icon('share')+' 공유하기','alt')+'</div>'+btn('hang',icon('tree')+' 트리에 걸기')+btn('again','다시 만들기','link')+btn('tree','트리 구경하기','link'))
- const slot=$('#portrait'),buttons=document.querySelectorAll('.result .row button')
- buttons.forEach(b=>b.disabled=true)
- card=makeCard(x).then(file=>{
-  if(slot.isConnected){
-   const img=new Image(),url=URL.createObjectURL(file)
-   img.alt='나는 '+title+'입니다. '+traits[m]+' '+roles[f]+' '+charm[c]+'에 담긴 소원. '+notes[c]
-   img.src=url;slot.replaceChildren(img)
-   buttons.forEach(b=>b.disabled=false)
-  }
-  return file
+ show('result','<div id="portrait" aria-live="polite">카드를 인화하고 있어요…</div><section id="exports" hidden><div class="row">'+btn('save',icon('save')+' 이미지 저장','alt')+btn('share',icon('share')+' 공유하기','alt')+'</div><div class="saveHelp" hidden><div role="status"></div><a class="link">PNG 파일 다운로드</a></div></section>'+btn('hang',icon('tree')+' 트리에 걸기')+btn('again','다시 만들기','link')+btn('tree','트리 구경하기','link'))
+ const slot=$('#portrait'),box=$('#exports')
+ makeCard(x).then(async file=>{
+  if(!slot.isConnected)return
+  const img=new Image(),src=await pngSource(file)
+  img.alt='나는 '+title+'입니다. '+traits[m]+' '+roles[f]+' '+charm[c]+'에 담긴 소원. '+notes[c]
+  img.src=src
+  await img.decode()
+  if(!slot.isConnected)return
+  slot.replaceChildren(img)
+  bindExport(box,file,src,title)
+  box.hidden=false
  }).catch(()=>{slot.textContent='카드를 만들지 못했어요. 다시 시도해 주세요.';slot.append(btn('result','다시 시도','link'))})
 }
 async function makeCard(x){
@@ -230,11 +268,6 @@ async function makeCard(x){
  if(!blob)throw Error('PNG')
  return new File([blob],'ornament.png',{type:'image/png'})
 }
-async function save(share){let file=await card
- if(share&&navigator.canShare?.({files:[file]})){try{await navigator.share({title:info(result).title,files:[file]});return}catch(e){if(e.name==='AbortError')return}}
- const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=file.name
- if(share){show('image','<img style="width:100%" alt="나의 오너먼트 카드" src="'+url+'"><p>이미지를 길게 누르거나 저장해서 공유해 주세요.</p>'+btn('save','이미지 저장')+btn('result','결과로 돌아가기','link'))}
- else{a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}}
 const inviteParam=new URL(location.href).searchParams.get('tree')||''
 let own=get('treeId')||'',parentTree=get('parentTree')||'',target=inviteParam,treeTitle='',consent=get('guestConsent')==='yes',visitors=0,celebrate=false
 function updateIdentity(data){
@@ -519,7 +552,7 @@ const actions={
  invite:invitation,shareLink,copyLink,myTree:()=>{celebrate=false;switchTree()},parent:()=>switchTree(parentTree),
  three:()=>{spatial=true;drawTree()},two:()=>{spatial=false;drawTree()},
  plus:()=>fir.zoom(camera.zoom+.35),minus:()=>fir.zoom(camera.zoom-.35),
- resetView:()=>{camera.yaw=0;fir.zoom(1)},home,intro,quiz:()=>quiz(),again:intro,back:()=>{if(!answers.length)return intro();let old=answers.pop();set('answers',JSON.stringify(answers));quiz(old)},result:reveal,save:()=>save(false),share:()=>save(true),sound,hang,tree,post:()=>post(false),confirm:()=>show('confirm','<h2>장식을 내릴까요?</h2><p>트리에서 닉네임과 소원이 삭제됩니다. 내 결과는 남아요.</p>'+btn('remove','내리기')+btn('return','취소','link')),remove:()=>post(true),return:drawTree,prev:()=>flip(-1),next:()=>flip(1),
+ resetView:()=>{camera.yaw=0;fir.zoom(1)},home,intro,quiz:()=>quiz(),again:intro,back:()=>{if(!answers.length)return intro();let old=answers.pop();set('answers',JSON.stringify(answers));quiz(old)},result:reveal,sound,hang,tree,post:()=>post(false),confirm:()=>show('confirm','<h2>장식을 내릴까요?</h2><p>트리에서 닉네임과 소원이 삭제됩니다. 내 결과는 남아요.</p>'+btn('remove','내리기')+btn('return','취소','link')),remove:()=>post(true),return:drawTree,prev:()=>flip(-1),next:()=>flip(1),
  priorBlock:()=>changeBlock(-1),nextBlock:()=>changeBlock(1),
  find:async()=>{if(!currentEntry())await sync(true,mine);const v=currentEntry();if(v&&['forest','grove'].includes(mode)){focusSlot(v);detail(v)}else if(!v)toast('내 장식을 찾지 못했어요.')},
  random:visit}

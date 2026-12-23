@@ -65,6 +65,9 @@ h2{margin:14px auto;font-size:27px}p{color:#e0e7df;margin:10px 0 20px} .row{disp
 #portrait{margin:0 auto 13px;border-radius:15px;box-shadow:0 12px 28px #00181ac9;overflow:hidden}
 #portrait img{display:block;width:100%;-webkit-touch-callout:default}
 .result .folio{max-width:410px}
+#exports{margin-bottom:10px}
+.saveHelp{font-size:14px;color:#ffedca;background:#062a2a;padding:12px;margin-top:10px;border-radius:12px}
+.saveHelp a{margin-top:5px;padding:6px}
 .result .row button{padding:12px 4px;font-size:15px}
 
 #art{position:relative;isolation:isolate}
